@@ -1,0 +1,54 @@
+name: Build
+
+# Every push is tested and built. A version tag, such as v0.1.0, is also signed and released.
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Check the tag matches the app's version
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME but the app is $version"; exit 1; }
+      - name: Build the signed APK
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_FILE: ${{ runner.temp }}/signing.p12
+        run: |
+          [ -n "$SIGNING_KEY" ] && [ -n "$SIGNING_KEY_PASSWORD" ] || { echo "::error::Add the SIGNING_KEY and SIGNING_KEY_PASSWORD repository secrets"; exit 1; }
+          printf %s "$SIGNING_KEY" | base64 -d > "$SIGNING_KEY_FILE"
+          ./gradlew :app:assembleRelease
+          rm "$SIGNING_KEY_FILE"
+          mv app/build/outputs/apk/release/app-release.apk "NowThen-$GITHUB_REF_NAME.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify "NowThen-$GITHUB_REF_NAME.apk"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The release already exists if the tag was made on GitHub's own release page.
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --title "NowThen $GITHUB_REF_NAME" --generate-notes --prerelease --verify-tag
+          gh release upload "$GITHUB_REF_NAME" "NowThen-$GITHUB_REF_NAME.apk" --clobber
