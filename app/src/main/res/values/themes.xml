@@ -1,0 +1,7 @@
+<resources>
+    <color name="navy">#17324D</color>
+    <color name="window">#FFFFFF</color>
+    <style name="Theme.NowThen" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+</resources>
