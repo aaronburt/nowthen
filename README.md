@@ -21,6 +21,6 @@ You need JDK 21 and the Android SDK (platform 36).
 
 ## Release
 
-Raise `versionCode` and `versionName` in `app/build.gradle.kts`, then push a tag that matches, such as `v0.1.0`. GitHub Actions tests it, signs it and publishes the release. It needs two repository secrets: `SIGNING_KEY` (the keystore, base64) and `SIGNING_KEY_PASSWORD`.
+Raise `versionCode` and `versionName` in `app/build.gradle.kts`, then push a tag that matches, such as `v0.1.0`, or publish a release with that tag on GitHub. GitHub Actions tests it, signs it and publishes the release. It needs two repository secrets: `SIGNING_KEY` (the keystore, base64) and `SIGNING_KEY_PASSWORD`.
 
 Android 12 or later. Licensed under the GPL, version 3.
